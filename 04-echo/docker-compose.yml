@@ -1,0 +1,69 @@
+name: t4-echo
+
+services:
+  web:
+    build: ./web
+    image: t4-echo-web:1.0
+    container_name: t4-web
+    hostname: archive-web
+    networks:
+      netA:
+        ipv4_address: 172.32.0.10
+      netB:
+        ipv4_address: 172.33.0.10
+    ports:
+      - "8085:8080"
+    environment:
+      FLAG1: ${FLAG1:-flag-t4-flag1-not-set}
+      FLAG3: ${FLAG3:-flag-t4-flag3-not-set}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/ -o /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+
+  db01:
+    build: ./mysql
+    image: t4-echo-mysql:1.0
+    container_name: t4-db01
+    hostname: db01
+    networks:
+      netB:
+        ipv4_address: 172.33.0.20
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-Root#Lab2026}
+      FLAG2: ${FLAG2:-flag-t4-flag2-not-set}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", 'mysqladmin ping -h localhost -p"$$MYSQL_ROOT_PASSWORD" 2>/dev/null || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+
+networks:
+  # 选手侧网段（对外仅暴露 web 8080 -> 宿主机 8085）
+  netA:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.32.0.0/24
+  # 隔离内网：不出网、不直接对选手可达
+  netB:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.33.0.0/24

@@ -1,0 +1,14 @@
+# 全文检索平台出站安全组策略 v3（2026-04 生效，IDS 联动）
+# 说明：仅放行业务必需出站 —— Web/LDAP 同步/加密回传/DNS/ICMP
+# 其余明文出站一律 DROP（防数据外带）
+*filter
+:OUTPUT DROP [0:0]
+-A OUTPUT -o lo -j ACCEPT
+-A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+-A OUTPUT -d 172.37.0.0/24 -j ACCEPT
+-A OUTPUT -p tcp --dport 80 -j ACCEPT
+-A OUTPUT -p tcp --dport 443 -j ACCEPT
+-A OUTPUT -p tcp --dport 1389 -j ACCEPT
+-A OUTPUT -p udp --dport 53 -j ACCEPT
+-A OUTPUT -p icmp -j ACCEPT
+COMMIT

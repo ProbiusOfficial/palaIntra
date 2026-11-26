@@ -1,0 +1,14 @@
+# 离岛科技边界主机出站安全组策略 v2（2026-05 生效）
+# 本文件为 iptables-save 留档，运行时规则与之一致。
+#
+# 策略说明：
+#   - 仅放行：回包(ESTABLISHED)、内网应用网段、ICMP、DNS(UDP/53)
+#   - 其余出站一律丢弃 —— 反弹 TCP shell 到外网将失败
+*filter
+:OUTPUT DROP [0:0]
+-A OUTPUT -o lo -j ACCEPT
+-A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+-A OUTPUT -d 172.29.0.0/24 -j ACCEPT
+-A OUTPUT -p icmp -j ACCEPT
+-A OUTPUT -p udp --dport 53 -j ACCEPT
+COMMIT

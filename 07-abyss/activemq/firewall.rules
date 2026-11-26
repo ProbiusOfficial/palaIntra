@@ -1,0 +1,12 @@
+# 全文消息平台出站安全组 v1（2026-06）
+# 仅放行：Web 回调(80/443)、DNS、ICMP、内网段；其余出站丢弃
+*filter
+:OUTPUT DROP [0:0]
+-A OUTPUT -o lo -j ACCEPT
+-A OUTPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+-A OUTPUT -d 172.39.0.0/24 -j ACCEPT
+-A OUTPUT -p tcp --dport 80 -j ACCEPT
+-A OUTPUT -p tcp --dport 443 -j ACCEPT
+-A OUTPUT -p udp --dport 53 -j ACCEPT
+-A OUTPUT -p icmp -j ACCEPT
+COMMIT

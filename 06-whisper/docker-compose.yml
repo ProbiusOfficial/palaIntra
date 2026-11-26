@@ -1,0 +1,89 @@
+name: t6-whisper
+
+services:
+  web:
+    build: ./web
+    image: t6-whisper-web:1.0
+    container_name: t6-web
+    hostname: search-web
+    cap_add:
+      - NET_ADMIN
+    networks:
+      netA:
+        ipv4_address: 172.36.0.10
+      netB:
+        ipv4_address: 172.37.0.10
+    ports:
+      - "8087:8983"
+    environment:
+      FLAG1: ${FLAG1:-flag-t6-flag1-not-set}
+      FLAG3: ${FLAG3:-flag-t6-flag3-not-set}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8983/solr/admin/info/system -o /dev/null || exit 1"]
+      interval: 20s
+      timeout: 8s
+      retries: 10
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  registry:
+    image: registry:2
+    container_name: t6-registry
+    hostname: registry
+    networks:
+      netB:
+        ipv4_address: 172.37.0.20
+    environment:
+      REGISTRY_STORAGE_DELETE_ENABLED: "false"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q http://127.0.0.1:5000/v2/ -O /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+  seed:
+    build: ./registry/seed
+    image: t6-whisper-seed:1.0
+    container_name: t6-seed
+    networks:
+      netB:
+        ipv4_address: 172.37.0.30
+    environment:
+      FLAG2: ${FLAG2:-flag-t6-flag2-not-set}
+      REGISTRY: registry:5000
+    depends_on:
+      registry:
+        condition: service_healthy
+    restart: "no"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.10"
+          memory: 32M
+
+networks:
+  # 选手侧网段（对外仅暴露 solr 8983 -> 宿主机 8087）
+  netA:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.36.0.0/24
+  # 隔离内网：不出网、不直接对选手可达
+  netB:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.37.0.0/24

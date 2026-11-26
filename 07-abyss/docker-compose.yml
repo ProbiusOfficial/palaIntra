@@ -1,0 +1,99 @@
+name: t7-abyss
+
+services:
+  activemq:
+    build: ./activemq
+    image: t7-abyss-activemq:1.0
+    container_name: t7-activemq
+    hostname: msg-broker
+    cap_add:
+      - NET_ADMIN
+    networks:
+      netA:
+        ipv4_address: 172.38.0.10
+      netB:
+        ipv4_address: 172.39.0.10
+    ports:
+      - "8088:8161"
+      - "61616:61616"
+    environment:
+      FLAG1: ${FLAG1:-flag-t7-flag1-not-set}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8161 || exit 1"]
+      interval: 20s
+      timeout: 8s
+      retries: 10
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1536M
+
+  nacos:
+    build: ./nacos
+    image: t7-abyss-nacos:1.0
+    container_name: t7-nacos
+    hostname: config-center
+    networks:
+      netB:
+        ipv4_address: 172.39.0.20
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "true"
+      FLAG2: ${FLAG2:-flag-t7-flag2-not-set}
+      HOST1_PASS: ${HOST1_PASS:-Dev#Lab2026}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8848/nacos/ -o /dev/null || exit 1"]
+      interval: 20s
+      timeout: 8s
+      retries: 12
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 768M
+
+  host1:
+    build: ./host1
+    image: t7-abyss-host1:1.0
+    container_name: t7-host1
+    hostname: core-backup
+    privileged: true
+    networks:
+      netB:
+        ipv4_address: 172.39.0.30
+    environment:
+      FLAG3: ${FLAG3:-flag-t7-flag3-not-set}
+      FLAG4: ${FLAG4:-flag-t7-flag4-not-set}
+      HOST1_PASS: ${HOST1_PASS:-Dev#Lab2026}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -x sshd >/dev/null && docker info >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 12
+      start_period: 150s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+networks:
+  # 选手侧网段（对外暴露 8161 管理台 + 61616 OpenWire）
+  netA:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.38.0.0/24
+  # 隔离内网：不出网、不直接对选手可达
+  netB:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.39.0.0/24

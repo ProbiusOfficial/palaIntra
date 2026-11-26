@@ -1,0 +1,100 @@
+name: t3-deep
+
+services:
+  web-edge:
+    build: ./web-edge
+    image: t3-deep-web-edge:1.0
+    container_name: t3-web-edge
+    hostname: recruit-web
+    networks:
+      netA:
+        ipv4_address: 172.30.0.10
+      netB:
+        ipv4_address: 172.31.0.10
+    ports:
+      - "8084:80"
+    environment:
+      FLAG1: ${FLAG1:-flag-t3-flag1-not-set}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1/ -o /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
+  dmz-jump:
+    build: ./dmz-jump
+    image: t3-deep-dmz-jump:1.0
+    container_name: t3-dmz-jump
+    hostname: oa-legacy
+    networks:
+      netB:
+        ipv4_address: 172.31.0.20
+      netC:
+        ipv4_address: 10.66.0.10
+    environment:
+      FLAG2: ${FLAG2:-flag-t3-flag2-not-set}
+      FLAG3: ${FLAG3:-flag-t3-flag3-not-set}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/app -o /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  core:
+    build: ./core
+    image: t3-deep-core:1.0
+    container_name: t3-core
+    hostname: core
+    networks:
+      netC:
+        ipv4_address: 10.66.0.20
+    environment:
+      FLAG4: ${FLAG4:-flag-t3-flag4-not-set}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -x sshd >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+networks:
+  # 选手侧网段（对外仅暴露 web-edge 80 -> 宿主机 8083）
+  netA:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  # DMZ 网段：不出网、不直接对选手可达
+  netB:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.0.0/24
+  # 核心网段：仅 dmz-jump 双网卡可达
+  netC:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.66.0.0/24

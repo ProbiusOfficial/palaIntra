@@ -1,0 +1,94 @@
+name: t2-island
+
+services:
+  web-edge:
+    build: ./web-edge
+    image: t2-island-web-edge:1.0
+    container_name: t2-web-edge
+    hostname: web-edge
+    cap_add:
+      - NET_ADMIN
+    networks:
+      netA:
+        ipv4_address: 172.28.0.10
+      netB:
+        ipv4_address: 172.29.0.10
+    ports:
+      - "8083:80"
+    environment:
+      FLAG1: ${FLAG1:-flag-t2-flag1-not-set}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1/ -o /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+
+  oa:
+    build: ./oa
+    image: t2-island-oa:1.0
+    container_name: t2-oa
+    hostname: oa
+    networks:
+      netB:
+        ipv4_address: 172.29.0.20
+    environment:
+      FLAG2: ${FLAG2:-flag-t2-flag2-not-set}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1/index.php -o /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+  ops-docker:
+    build: ./ops-docker
+    image: t2-island-ops-docker:1.0
+    container_name: t2-ops-docker
+    hostname: docker-ops
+    privileged: true
+    networks:
+      netB:
+        ipv4_address: 172.29.0.30
+    environment:
+      FLAG3: ${FLAG3:-flag-t2-flag3-not-set}
+      DOCKER_TLS_CERTDIR: ""
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "docker info >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+networks:
+  # 选手侧网段（对外仅暴露 web-edge 80 -> 宿主机 8082）
+  netA:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+  # 隔离内网：不出网、不直接对选手可达
+  netB:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.0.0/24

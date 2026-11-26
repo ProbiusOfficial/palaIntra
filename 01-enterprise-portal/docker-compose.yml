@@ -1,0 +1,69 @@
+name: t1-portal
+
+services:
+  web:
+    build: ./web
+    image: t1-portal-web:1.0
+    container_name: t1-web
+    hostname: portal-web
+    networks:
+      netA:
+        ipv4_address: 172.26.0.10
+      netB:
+        ipv4_address: 172.27.0.10
+    ports:
+      - "8082:80"
+    environment:
+      FLAG1: ${FLAG1:-flag-t1-flag1-not-set}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1/ -o /dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 512M
+
+  intranet:
+    build: ./intranet
+    image: t1-portal-intranet:1.0
+    container_name: t1-intranet
+    hostname: db-cache
+    networks:
+      netB:
+        ipv4_address: 172.27.0.20
+    environment:
+      FLAG2: ${FLAG2:-flag-t1-flag2-not-set}
+      SSH_USER: ops
+      SSH_PASS: ${SSH_PASS:-Ops@Lab2026}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG && pgrep -x sshd >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 256M
+
+networks:
+  # 选手侧网段（对外仅暴露 web 的 80 -> 宿主机 8081）
+  netA:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.26.0.0/24
+  # 隔离内网：不出网、不直接对选手可达
+  netB:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.27.0.0/24
